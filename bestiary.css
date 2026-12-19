@@ -1,0 +1,38 @@
+.bestiary {
+  border: 0;
+  border-top: 1px solid var(--line);
+  padding: 6px 0 0;
+  margin: 12px 0 0;
+  min-width: 0;
+}
+.bestiary legend { padding: 0 .85rem 0 0 }
+.bestiary small { color: var(--cyan) }
+.bestiary > div { display: grid; grid-template-columns: repeat(var(--foes), minmax(0, 1fr)); gap: 6px }
+.bestiary input { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; margin: 0 }
+.bestiary label {
+  grid-row: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  position: relative;
+  background: #191531;
+  border: 1px solid #49416e;
+}
+.bestiary label:hover { background: #302358; border-color: var(--pale) }
+.bestiary img { width: 64px; max-width: 100%; image-rendering: pixelated }
+.bestiary label b {
+  position: absolute;
+  bottom: 3px;
+  right: 4px;
+  color: var(--pale);
+  font: bold .85rem monospace;
+  text-shadow: 1px 1px 2px #0b0921, -1px -1px 2px #0b0921;
+}
+.bestiary input:checked + label { background: #332552; border-color: #b89aee; box-shadow: inset 0 -2px #b89aee }
+.bestiary input:checked + label b { color: var(--gold) }
+.bestiary input:focus-visible + label { outline: 2px solid var(--cyan); outline-offset: 1px }
+.tactic { display: none; grid-area: 2 / 1 / 3 / -1; align-items: center; gap: .22em; font-size: .92rem }
+.bestiary input:checked + label + .tactic { display: grid; grid-template-columns: 1fr auto }
+.tactic span { font: bold .8rem monospace; color: #ffabb7 }
+.tactic p { grid-column: 1/-1; display: flex; align-items: center; gap: .6em; line-height: 1.36; cursor: help }
+.tactic .spellicon { width: 2rem; height: 2rem }
