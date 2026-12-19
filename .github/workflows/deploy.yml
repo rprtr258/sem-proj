@@ -24,6 +24,9 @@ jobs:
           mkdir -p deploy
           cp index.html deploy/
           cp -r dist deploy/
+          mkdir -p deploy/img
+          cp img/*.webp deploy/img/
+          cp style.css bestiary.css deploy/
 
       - uses: peaceiris/actions-gh-pages@v4.1.0
         with:

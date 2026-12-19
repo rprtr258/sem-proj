@@ -1,99 +1,167 @@
-// Hand-drawn icons, one per spell id plus the wand shop card. Shared by the
-// DOM UI (inline SVG) and the canvas wand-slot HUD (rasterized from the same
-// source of truth).
-
-const STROKE = `fill="none" stroke="#cfc" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"`;
-
-const ICONS: Record<string, string> = {
-  // circle with arrows pressing inward
-  compression_sphere: `
-    <circle cx="12" cy="12" r="4.5" ${STROKE}/>
-    <path d="M12 2.6v3" ${STROKE}/><path d="M9.9 3.5 12 5.6l2.1-2.1" ${STROKE}/>
-    <path d="M12 21.4v-3" ${STROKE}/><path d="M9.9 20.5 12 18.4l2.1 2.1" ${STROKE}/>
-    <path d="M2.6 12h3" ${STROKE}/><path d="M3.5 9.9 5.6 12l-2.1 2.1" ${STROKE}/>
-    <path d="M21.4 12h-3" ${STROKE}/><path d="M20.5 9.9 18.4 12l2.1 2.1" ${STROKE}/>`,
-  // three stacked pulse waveforms, one per alternating pulse
-  phase_discharge: `
-    <path d="M3 5.5h4l2-2.4 2 4.8 2-2.4h8" ${STROKE}/>
-    <path d="M3 12h4l2-2.4 2 4.8 2-2.4h8" ${STROKE}/>
-    <path d="M3 18.5h4l2-2.4 2 4.8 2-2.4h8" ${STROKE}/>`,
-  // tornado funnel, narrowing downward
-  vortex: `
-    <path d="M4 5c3.5 1.4 12.5 1.4 16 0" ${STROKE}/>
-    <path d="M6.5 9.7c3 1.2 8 1.2 11 0" ${STROKE}/>
-    <path d="M9 14.2c2 .9 4 .9 6 0" ${STROKE}/>
-    <path d="M11 18.5h2" ${STROKE}/>`,
-  // center dot with expanding pressure rings
-  shockwave: `
-    <circle cx="12" cy="12" r="1.6" fill="#cfc" stroke="none"/>
-    <circle cx="12" cy="12" r="5.2" ${STROKE}/>
-    <circle cx="12" cy="12" r="8.8" stroke-dasharray="3.4 3.4" ${STROKE}/>`,
-  // jagged hot bolt
-  spark: `
-    <path d="M13 2 3 14h7l-1 8 10-12h-7l1-8z" ${STROKE}/>`,
-  // snowflake: three axes with branch chevrons on the vertical
-  ice_needle: `
-    <path d="M12 3v18" ${STROKE}/>
-    <path d="M4.2 7.5l15.6 9" ${STROKE}/>
-    <path d="M4.2 16.5l15.6-9" ${STROKE}/>
-    <path d="M9.8 5.4 12 7.5l2.2-2.1" ${STROKE}/>
-    <path d="M9.8 18.6 12 16.5l2.2 2.1" ${STROKE}/>`,
-  // cycling arrows around a small flame
-  heat_pump: `
-    <path d="M21.5 4.5V10h-5.5" ${STROKE}/>
-    <path d="M2.5 19.5V14h5.5" ${STROKE}/>
-    <path d="M4.2 9.2a8.2 8.2 0 0 1 13.6-3L21.5 10" ${STROKE}/>
-    <path d="M19.8 14.8a8.2 8.2 0 0 1-13.6 3L2.5 14" ${STROKE}/>
-    <path d="M12 8.5c1.3 2-1.7 2.8-1.7 4.8a2.7 2.7 0 0 0 5.4 0c0-1.1-.5-2-1.2-2.6.1.9-.5 1.5-1.1 1.5.5-1.2-.3-2.5-1.4-3.7z" ${STROKE}/>`,
-  // steam cloud with burst wisps above
-  steam_blast: `
-    <path d="M12 2.2v2.4" ${STROKE}/>
-    <path d="M7.6 3.6l1.2 2" ${STROKE}/>
-    <path d="M16.4 3.6l-1.2 2" ${STROKE}/>
-    <path d="M17.5 20.5H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 0 1 0 9z" ${STROKE}/>`,
-  // bullet: capsule body, ogive tip, rim
-  bullet: `
-    <path d="M13.5 8.5H5a1.5 1.5 0 0 0-1.5 1.5v4A1.5 1.5 0 0 0 5 15.5h8.5" ${STROKE}/>
-    <path d="M13.5 8.5v7" ${STROKE}/>
-    <path d="M13.5 8.5c3 0 5.7 1.4 7.3 3.5-1.6 2.1-4.3 3.5-7.3 3.5" ${STROKE}/>`,
-  // beam from an emitter into an impact flash
-  laser: `
-    <rect x="2.5" y="10" width="2.5" height="4" ${STROKE}/>
-    <path d="M5 10.8 17.5 11.7" ${STROKE}/>
-    <path d="M5 13.2 17.5 12.3" ${STROKE}/>
-    <circle cx="18" cy="12" r="1" fill="#cfc" stroke="none"/>
-    <path d="M20.2 12h2.3" ${STROKE}/>
-    <path d="M19.8 9.7l1.7-1.4" ${STROKE}/>
-    <path d="M19.8 14.3l1.7 1.4" ${STROKE}/>`,
-  // grenade body with cross-hatch, cap and pin ring
-  grenade: `
-    <rect x="6.5" y="8.5" width="11" height="12" rx="4" ${STROKE}/>
-    <path d="M12 8.5v12" ${STROKE}/>
-    <path d="M6.5 14.5h11" ${STROKE}/>
-    <rect x="10.25" y="5.5" width="3.5" height="3" ${STROKE}/>
-    <path d="M13.9 6.2 16.6 4.9" ${STROKE}/>
-    <circle cx="18.2" cy="4.4" r="1.7" ${STROKE}/>`,
-  // wand: diagonal rod with plus-shaped sparkles at the tip
-  wand: `
-    <path d="M3.5 20.5 13.5 10.5" ${STROKE}/>
-    <path d="M17 3.2v7.6" ${STROKE}/>
-    <path d="M13.2 7h7.6" ${STROKE}/>
-    <path d="M20.9 10.4v2.2" ${STROKE}/>
-    <path d="M19.8 11.5h2.2" ${STROKE}/>
-    <path d="M13.6 1.3v1.8" ${STROKE}/>
-    <path d="M12.7 2.2h1.8" ${STROKE}/>`,
+// Each rune is drawn on a 25×25 pixel grid. The same engraved pixels are
+// shared between the shop, the wand editor and the arena HUD.
+const hues = {
+  aqua: ["#124479", "#177ddb", "#36eff9", "#d0fffc"],
+  blue: ["#27289a", "#3453e9", "#64aeff", "#d4f7ff"],
+  violet: ["#431471", "#8125dd", "#cf77ff", "#fee1ff"],
+  rose: ["#67195c", "#e23788", "#ff76af", "#ffe4c1"],
+  mint: ["#114964", "#1698a9", "#49fbd1", "#e2fff9"],
+  gold: ["#8e345e", "#eb664f", "#ffb450", "#fff4b8"],
+  lilac: ["#43218e", "#763cde", "#ac9dff", "#eeffff"],
 };
 
+type Hue = keyof typeof hues;
+// Paths are joined in pairs of grid coordinates. Each row describes a
+// separate stroke. The first path is the silhouette, smaller ones add detail.
+type Rune = [Hue, ...number[][]];
+const runes: Record<string, Rune> = {
+  compression_sphere: ["aqua", [12,7,17,12,12,17,7,12,12,7], [12,11,12,13],
+    [5,2,5,5,2,5], [19,2,19,5,22,5], [2,19,5,19,5,22], [22,19,19,19,19,22]],
+  phase_discharge: ["blue", [2,13,6,13,9,4,14,20,17,11,22,11], [3,8,4,8], [20,16,21,16]],
+  vortex: ["aqua", [2,8,8,4,16,4,22,8,16,12,9,12,6,10,9,8,14,8],
+    [4,14,9,16,15,16,19,14], [10,20,15,20]],
+  shockwave: ["lilac", [2,7,2,17], [8,6,5,9,5,15,8,18],
+    [12,9,15,12,12,15,9,12,12,9], [16,6,19,9,19,15,16,18], [22,7,22,17]],
+  spark: ["gold", [16,2,4,14,11,14,8,22,20,9,13,9,16,2], [12,10,10,12,14,12],
+    [4,5,6,5], [5,4,5,6], [18,18,20,18], [19,17,19,19]],
+  ice_needle: ["aqua", [12,2,12,22], [3,7,21,17], [3,17,21,7], [9,4,12,7,15,4],
+    [9,20,12,17,15,20], [3,11,6,9,6,6], [18,18,18,15,21,13]],
+  heat_pump: ["rose", [2,12,8,4,16,4,20,8], [16,8,20,8,20,4],
+    [22,12,16,20,8,20,4,16], [8,16,4,16,4,20], [12,9,15,14,9,14,12,9]],
+  steam_blast: ["gold", [2,16,6,20,18,20,22,16], [6,14,4,11,7,8,5,5],
+    [13,13,11,9,14,6,12,2], [19,14,17,11,20,8,18,5]],
+  bullet: ["blue", [3,14,12,5,21,3,19,12,10,21,3,14],
+    [8,9,15,16], [14,9,16,7], [2,20,4,18], [5,22,7,20]],
+  laser: ["rose", [2,19,16,5], [5,22,19,8], [4,20,17,7], [16,2,16,10], [12,6,22,6], [17,15,20,15]],
+  grenade: ["violet", [3,14,6,8,13,6,19,12,17,19,11,22,6,20,3,14],
+    [12,5,15,2,22,9,19,12], [7,14,15,14], [11,10,11,18]],
+  gravity_well: ["violet", [4,10,8,5,14,4,18,6], [6,18,10,20,16,19,20,14],
+    [2,17,3,14,19,7,22,7,21,10,5,17,2,17]],
+  chain_arc: ["blue", [2,9,8,3,8,9,15,9,9,15,16,15,16,21,22,15],
+    [3,16,3,20,7,20], [17,4,21,4,21,8]],
+  ward: ["mint", [12,2,16,5,21,6,20,14,17,18,12,22,7,18,4,14,3,6,8,5,12,2],
+    [8,11,12,7,16,11,12,16,8,11], [12,9,12,13]],
+  excavate: ["gold", [2,8,8,2,15,2,9,9,14,9,6,20], [22,16,16,22,9,22,16,13,12,13,18,5], [2,13,4,15], [20,9,22,11]],
+  frost: ["aqua", [2,5,22,5,12,22,2,5], [4,12,20,12], [12,2,12,8], [8,3,8,6], [16,3,16,6]],
+  inversion: ["rose", [2,12,12,2,22,12,12,22,2,12], [6,12,18,12],
+    [10,8,14,8], [12,6,12,10], [10,16,14,16]],
+  corona: ["gold", [12,6,18,12,12,18,6,12,12,6], [12,10,14,12,12,14,10,12,12,10],
+    [12,2,12,3], [12,21,12,22], [2,12,3,12], [21,12,22,12], [4,4,6,6],
+    [18,18,20,20], [4,20,6,18], [18,6,20,4]],
+  mine: ["violet", [4,18,12,3,20,18,4,18], [12,10,12,13], [12,16], [3,21,21,21], [4,6,4,8], [20,6,20,8]],
+  echo: ["lilac", [13,4,6,12,13,20,20,12,13,4], [8,4,1,12,8,20], [18,4,23,12,18,20], [13,11,13,13]],
+  fork: ["violet", [12,21,12,3], [9,6,12,3,15,6], [12,16,3,7], [3,11,3,7,7,7], [12,16,21,7], [21,11,21,7,17,7]],
+  focus: ["mint", [2,8,2,3,7,3], [17,3,22,3,22,8], [2,16,2,21,7,21], [17,21,22,21,22,16],
+    [5,12,12,7,19,12,12,17,5,12], [12,11,12,13]],
+  relay: ["violet", [2,7,12,2,22,7,12,12,2,7], [2,17,12,22,22,17], [6,15,8,16],
+    [16,16,18,15], [12,7,12,19]],
+  mirror: ["lilac", [12,2,12,22], [8,5,2,12,8,19,8,5], [16,5,22,12,16,19,16,5]],
+  blink: ["blue", [2,3,7,3,15,12,7,21,2,21,10,12,2,3], [15,3,22,12,15,21], [4,11,4,13]],
+  drill: ["gold", [2,4,20,7,12,22,2,4], [6,10,22,4], [8,15,18,11], [10,19,15,17]],
+  mend: ["mint", [12,2,21,13,19,19,12,22,5,19,3,13,12,2], [12,9,12,17], [8,13,16,13]],
+  bridge: ["aqua", [2,8,22,8,22,12,2,12,2,8], [5,13,5,19], [19,13,19,19], [9,16,12,13,15,16], [11,4,13,4]],
+  bulwark: ["blue", [3,20,3,4,7,4,7,8,10,8,10,4,14,4,14,8,17,8,17,4,21,4,21,20,3,20],
+    [3,14,21,14], [9,14,9,20], [15,14,15,20], [12,10,12,13]],
+  wormhole: ["violet", [2,3,22,3,16,9,16,15,22,21,2,21,8,15,8,9,2,3],
+    [12,7,12,17], [3,11,3,13], [21,11,21,13]],
+  antigravity: ["violet", [12,2,2,12,7,12,12,7,17,12,22,12,12,2], [12,12,12,18],
+    [6,21,18,21], [5,16,7,16], [17,16,19,16]],
+  weight: ["blue", [3,21,7,12,17,12,21,21,3,21], [12,2,12,9], [8,5,12,9,16,5], [10,17,14,17]],
+  zero_g: ["aqua", [3,9,9,3,15,3,21,9,21,15,15,21,9,21,3,15,3,9], [3,21,21,3], [6,12,7,12], [17,12,18,12]],
+  sideways: ["lilac", [3,3,3,21], [8,12,22,12], [16,6,22,12,16,18], [8,5,11,5], [8,19,11,19]],
+  stretch: ["violet", [7,2,10,7,10,17,7,22], [17,2,14,7,14,17,17,22],
+    [6,8,2,12,6,16], [18,8,22,12,18,16]],
+  fold: ["violet", [2,18,7,6,17,18,22,6], [6,18,11,6,21,18], [2,10,2,6,5,6], [22,14,22,18,19,18]],
+  reciprocal: ["lilac", [4,4,4,11,6,15,9,17,13,18,20,18], [2,22,22,2], [12,4,15,4,15,9]],
+  flood: ["aqua", [12,2,18,10,17,14,12,17,7,14,6,10,12,2], [11,10,11,12],
+    [2,19,7,22,12,19,17,22,22,19], [2,8,2,12], [22,8,22,12]],
+  furnace: ["gold", [2,16,12,2,22,16,2,16], [8,16,12,10,16,16], [3,21,21,21], [4,5,5,5], [19,5,20,5]],
+  siphon: ["rose", [2,3,8,9,8,15,16,15,16,9,22,3], [12,2,12,10], [4,20,20,20], [12,16,12,22]],
+  gust: ["aqua", [2,8,16,8,20,5,17,2,14,4], [5,12,22,12], [2,16,13,16,16,19,13,22,10,20]],
+  shear: ["mint", [2,9,22,9,16,3], [22,15,2,15,8,21], [9,12,15,12]],
+  equilibrium: ["lilac", [12,2,12,21], [7,21,17,21], [5,6,19,6], [2,15,5,6,8,15,2,15], [16,15,19,6,22,15,16,15]],
+  overpressure: ["blue", [2,18,2,12,8,6,16,6,22,12,22,18,2,18], [12,10,12,15], [9,13,15,13], [9,2,15,2]],
+  vacuum: ["lilac", [8,8,16,8,16,16,8,16,8,8], [2,2,8,8], [16,16,22,22], [2,22,8,16], [16,8,22,2], [11,12,13,12]],
+  transduce: ["rose", [2,12,7,3,12,12,2,12], [12,12,17,21,22,12,12,12],
+    [13,5,20,5,17,2], [11,19,4,19,7,22]],
+  duet: ["lilac", [2,12,9,4,16,12,9,20,2,12], [8,12,15,4,22,12,15,20,8,12]],
+  trigger: ["violet", [2,4,9,4,9,10,2,10,2,4], [15,14,22,14,22,20,15,20,15,14],
+    [13,7,19,7,19,10], [5,14,5,17,11,17,8,14]],
+  repeat: ["lilac", [2,17,7,12,2,7], [9,17,14,12,9,7], [16,17,21,12,16,7], [3,3,21,3], [3,21,21,21]],
+  extend: ["mint", [2,3,14,3,2,21,14,21,2,3], [18,9,18,17], [14,13,22,13]],
+  fuse: ["rose", [2,3,14,3,2,21,14,21,2,3], [14,12,22,12]],
+  seek: ["mint", [2,21,2,15,5,12,17,12], [12,7,17,12,12,17], [8,6,12,3,18,3,22,7,22,17,18,21,12,21,8,18]],
+  bounce: ["blue", [2,5,10,17,21,3], [14,4,21,3,22,10], [2,21,22,21]],
+  detonate: ["rose", [12,2,15,8,22,7,18,13,21,20,14,17,9,22,8,15,2,11,9,9,12,2], [11,12,14,12]],
+  quicken: ["gold", [2,9,12,9,12,4,22,12,12,20,12,15,2,15], [6,12,17,12]],
+  wide: ["violet", [3,3,10,3], [3,3,3,10], [3,3,10,10], [21,21,14,21], [21,21,21,14], [21,21,14,14],
+    [14,3,21,3,21,10], [3,14,3,21,10,21]],
+  self: ["mint", [2,8,12,2,22,8,22,16,12,22,2,16,2,8], [8,9,16,9], [8,15,16,15], [12,9,12,15]],
+  orbit: ["violet", [2,6,18,6,18,22], [22,18,6,18,6,2], [12,9,15,12,12,15,9,12,12,9]],
+  reverse: ["blue", [2,8,22,8,16,2], [22,16,2,16,8,22], [6,5,3,8,6,11], [18,13,21,16,18,19]],
+  laplace: ["rose", [2,5,16,5,9,21,2,5], [6,10,12,10], [18,3,22,3,22,6,18,10,22,10]],
+  curl: ["aqua", [2,5,9,5,6,13,2,5], [13,5,21,13], [21,5,13,13], [3,17,7,21,17,21,21,17]],
+  rotate: ["violet", [3,3,3,21,21,21], [9,7,14,7,19,12,19,16], [15,12,19,16,22,12], [7,15,12,15,12,20]],
+  imprint: ["gold", [3,4,10,4,10,12,3,12,3,4], [14,12,21,12,21,20,14,20,14,12],
+    [3,16,3,20,9,20], [15,4,21,4,21,8], [5,8,7,8], [17,16,18,16]],
+  distill: ["mint", [8,3,16,3], [10,4,10,10,3,19,6,22,18,22,21,19,14,10,14,4],
+    [7,15,17,15], [12,18,12,19], [19,6,22,6], [21,4,21,8]],
+  wand: ["lilac", [2,19,12,9,15,12,5,22,2,19], [6,15,9,18], [17,2,18,6,22,7,18,8,17,12,16,8,12,7,16,6,17,2],
+    [4,6,8,6], [6,4,6,8], [17,17,21,17], [19,15,19,19]],
+};
+
+function drawRune([hue, ...paths]: Rune): string {
+  const size = 25;
+  const pixels = new Uint8Array(size * size);
+  const mark = (x: number, y: number) => {
+    const i = y * size + x;
+    // Two-tone bevel, one-pixel extrusion, and a narrow colored aura.
+    for (let dy = -1; dy <= 2; dy++)
+      for (let dx = -1; dx <= 2; dx++) {
+        if (x + dx < 0 || x + dx >= size || y + dy < 0 || y + dy >= size)
+          continue;
+        const j = i + dx + dy * size;
+        pixels[j] = Math.max(pixels[j], dx >= 0 && dy >= 0 ? 2 : 1);
+      }
+    pixels[i + size] = Math.max(pixels[i + size], 3);
+    pixels[i] = y < 9 || (x + y) % 9 < 4 ? 4 : 3;
+  };
+  for (const path of paths) {
+    mark(path[0], path[1]);
+    for (let i = 2; i < path.length; i += 2) {
+      const x = path[i - 2], y = path[i - 1];
+      const dx = path[i] - x, dy = path[i + 1] - y;
+      const n = Math.max(Math.abs(dx), Math.abs(dy));
+      for (let j = 1; j <= n; j++)
+        mark(Math.round(x + j * dx / n), Math.round(y + j * dy / n));
+    }
+  }
+  // Coalesce horizontal runs into one SVG path per shade.
+  const strokes = ["", "", "", ""];
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size;) {
+      const shade = pixels[y * size + x];
+      const start = x++;
+      while (x < size && pixels[y * size + x] === shade)
+        x++;
+      if (shade)
+        strokes[shade - 1] += `M${start} ${y}h${x-start}v1H${start}z`;
+    }
+  }
+  return strokes.map((d, i) => `<path fill="${hues[hue][i]}" d="${d}"/>`).join("");
+}
+
+const svgCache = new Map<string, string>();
 export function spellIconSvg(id: string): string {
-  const inner = ICONS[id] ?? "";
-  // xmlns is required when the SVG is loaded as an image (canvas HUD), harmless inline
-  return `<svg xmlns="http://www.w3.org/2000/svg" class="spellicon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">${inner}</svg>`;
+  let svg = svgCache.get(id);
+  if (!svg) {
+    svg = `<svg xmlns="http://www.w3.org/2000/svg" class="spellicon" viewBox="0 0 25 25" width="50" height="50" shape-rendering="crispEdges" aria-hidden="true">${drawRune(runes[id] ?? runes.wand)}</svg>`;
+    svgCache.set(id, svg);
+  }
+  return svg;
 }
 
 const imgCache = new Map<string, HTMLImageElement>();
-
-// Rasterized icon for canvas drawImage; loads async, so callers must check
-// img.complete before drawing.
 export function spellIconImage(id: string): HTMLImageElement {
   let img = imgCache.get(id);
   if (!img) {

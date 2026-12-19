@@ -2,7 +2,7 @@ import {SPELLS, Rarity, RARITY_PRICE, RARITY_WEIGHT} from "./spells.ts";
 import {RunState, wandPrice} from "./wand.ts";
 
 export type ShopCard =
-  | {kind: "spell"; spellId: string; price: number; sold: boolean}
+  | {kind: "spell"; spellId: string; price: number; sold: boolean; locked: boolean}
   // wand/expand cards carry no state: buyable repeatedly, their prices are
   // computed from run state at render/buy time, so they update immediately
   | {kind: "wand"}
@@ -12,6 +12,12 @@ const SPELL_COUNT = 4;
 export const REROLL_BASE = 10;
 export const REROLL_STEP = 2;
 export const WAND_STEP = 20; // wand price rise per wand bought in the run
+
+// Each pair of individual slots costs the increase to the next wand tier.
+export function slotPrice(size: number): number {
+  const tier = Math.max(4, size - size % 2);
+  return (wandPrice(tier + 2) - wandPrice(tier)) / 2;
+}
 
 function rollRarity(rng: () => number): Rarity {
   const r = rng();
@@ -42,16 +48,27 @@ export class Shop {
   }
 
   generate(): void {
-    const pool = [...SPELLS];
+    // Exclude the whole previous page so an unlocked position always
+    // changes and a reserved spell can't roll again in an earlier slot.
+    const previous = new Set(this.cards.flatMap(c => c.kind === "spell" ? [c.spellId] : []));
+    const pool = SPELLS.filter(s => !previous.has(s.id));
     const cards: ShopCard[] = [];
     while (cards.length < SPELL_COUNT && pool.length > 0) {
+      const old = this.cards[cards.length];
+      if (old?.kind === "spell" && old.locked && !old.sold) {
+        cards.push(old);
+        continue;
+      }
       const rarity = rollRarity(this.rng);
-      const candidates = pool.filter(s => s.rarity === rarity);
-      const fallback = candidates.length > 0 ? candidates : pool;
+      // Three actions and one operator. Keep one low-cost action available.
+      const meta = cards.length === SPELL_COUNT - 1;
+      const eligible = pool.filter(s => (s.school === "meta") === meta);
+      const candidates = eligible.filter(s => s.rarity === (cards.length ? rarity : "common"));
+      const fallback = candidates.length > 0 ? candidates : eligible;
       const idx = Math.floor(this.rng() * fallback.length);
       const spell = fallback[idx];
       pool.splice(pool.indexOf(spell), 1);
-      cards.push({kind: "spell", spellId: spell.id, price: priceIn(RARITY_PRICE[spell.rarity], this.rng), sold: false});
+      cards.push({kind: "spell", spellId: spell.id, price: priceIn(RARITY_PRICE[spell.rarity], this.rng), sold: false, locked: false});
     }
     // wand and expand cards are permanent fixtures, not rolled offers
     cards.push({kind: "wand"});
@@ -59,10 +76,18 @@ export class Shop {
     this.cards = cards;
   }
 
+  toggleLock(i: number): void {
+    const card = this.cards[i];
+    if (card?.kind === "spell" && !card.sold)
+      card.locked = !card.locked;
+  }
+
   reroll(run: RunState): boolean {
-    if (run.gold < this.rerollCost)
+    if (!this.cards.some(c => c.kind === "spell" && !c.locked))
       return false;
-    run.gold -= this.rerollCost;
+    if (!run.debug && run.gold < this.rerollCost)
+      return false;
+    if (!run.debug) run.gold -= this.rerollCost;
     this.rerolls++;
     this.rerollCost = REROLL_BASE + REROLL_STEP * this.rerolls;
     this.generate();
@@ -86,12 +111,13 @@ export class Shop {
     if (card.kind === "spell" && card.sold)
       return false;
     const price = this.cardPrice(card, run);
-    if (run.gold < price)
+    if (!run.debug && run.gold < price)
       return false;
-    run.gold -= price;
+    if (!run.debug) run.gold -= price;
     if (card.kind === "spell") {
       run.inventory.push(card.spellId);
       card.sold = true;
+      card.locked = false;
     } else if (card.kind === "wand") {
       run.addWand();
       this.wandsBought++;
@@ -103,23 +129,36 @@ export class Shop {
     return true;
   }
 
+  buySlot(wandIdx: number, run: RunState): boolean {
+    const wand = run.wands[wandIdx];
+    if (!wand) return false;
+    const cost = slotPrice(wand.slots.length);
+    if (!run.debug && run.gold < cost) return false;
+    if (!run.debug) run.gold -= cost;
+    wand.slots.push(null);
+    return true;
+  }
+
   sellWand(wandIdx: number, run: RunState): boolean {
     // at least one wand must remain
     if (run.wands.length <= 1 || wandIdx < 0 || wandIdx >= run.wands.length)
       return false;
     const size = run.wands[wandIdx].slots.length;
-    run.gold += Math.round(wandPrice(size) / 2);
+    if (!run.debug) run.gold += Math.round(wandPrice(size) / 2);
     // spells unequip back to inventory
     for (const slot of run.wands[wandIdx].slots)
       if (slot)
         run.inventory.push(slot);
     run.wands.splice(wandIdx, 1);
+    if (wandIdx < run.activeWand)
+      run.activeWand--;
     if (run.activeWand >= run.wands.length)
       run.activeWand = 0;
     return true;
   }
 
   resetAfterBattle(): void {
+    this.generate();
     this.rerolls = 0;
     this.rerollCost = REROLL_BASE;
   }

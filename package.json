@@ -4,6 +4,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "build": "bun build --target browser --outdir dist src/main.ts",
+    "portable": "bun portable.ts",
     "start": "bun run dev-server.ts",
     "dev": "bun run typecheck && bun run start"
   },

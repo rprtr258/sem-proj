@@ -1,0 +1,252 @@
+:root {
+  color-scheme: dark;
+  --bg: #0c0a23;
+  --line: #524583;
+  --pale: #d3c7ff;
+  --cyan: #80ebff;
+  --gold: #ffd287;
+  --text: #f3edff;
+  --muted: #bbb3d8;
+  font: 16px/1.35 "Trebuchet MS", "DejaVu Sans", sans-serif;
+  color: var(--text);
+  background: #070619;
+}
+* { box-sizing: border-box; scrollbar-color: #67589d #0b0921; scrollbar-width: thin }
+[hidden] { display: none !important }
+body, h1, h2, h3, p { margin: 0 }
+body { overflow: hidden }
+button, textarea { font: inherit; color: inherit; background: #1a1639; border: 1px solid #695893 }
+button, .row, header, footer, nav, .tools, .slots, .bag, h2, .status span, .gold {
+  display: flex; align-items: center; gap: .65em;
+}
+button {
+  font-weight: 600; cursor: pointer; justify-content: center;
+  font-size: .88rem; padding: .6em 1em;
+  box-shadow: inset 0 2px #38305a, inset 0 -3px #100e28, 0 2px #060413;
+  text-shadow: 1px 2px #090628;
+  transition: filter .12s, transform .12s;
+}
+button:disabled { cursor: default; opacity: .43 }
+button:hover:not(:disabled),button:focus-visible { background-color: #302358; border-color: #c9abff; filter: brightness(1.2) }
+button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px }
+button:active:not(:disabled) { transform: translateY(2px) }
+button.primary {
+  background: #6137b7; border-color: #ccacff;
+  box-shadow: inset 0 3px #946cef, inset 0 -5px #36187d, inset 4px 0 #794bd2, inset -4px 0 #542da9, 0 3px #0e052c;
+  text-shadow: 2px 2px #321969;
+}
+button.primary:hover:not(:disabled) { background: #7045c5; border-color: #f9dbff }
+.relic { display: inline-block; flex: none; width: 2em; height: 2em; vertical-align: middle; background: url(img/relics.webp) no-repeat; background-size: 300% 300% }
+.spellicon { image-rendering: pixelated; flex: none; width: 3rem; height: 3rem; pointer-events: none }
+small,.round { font: bold .76rem/1.4 monospace; color: var(--pale); letter-spacing: .06em; text-transform: uppercase }
+p { color: var(--muted); font-size: .92em; line-height: 1.5 }
+.gold, .stars, .score b { color: var(--gold) }
+span.gold { display: inline-flex; gap: .32em; font-weight: bold; white-space: nowrap }
+.gold .relic { width: 1.45em; height: 1.45em }
+#game { position: absolute; inset: 0; margin: auto; cursor: none; image-rendering: pixelated }
+#ui { position: absolute; inset: 0; display: grid; place-items: center; background: #06031dc9; overflow: auto }
+#ui.arena { display: none }
+#ui.practice { margin: auto; width: min(100vw,177.7778vh); height: min(100vh,56.25vw); background: transparent; pointer-events: none }
+.practice aside { position: absolute; display: flex; top: 2%; right: 1.25%; pointer-events: auto; gap: 6px }
+.practice button { padding: .65em; font: bold min(1.32vw,2.32vh) monospace }
+.tools { gap: 0 }
+.tools button { background-color: #0b0922ee; color: var(--muted); font: bold .9rem monospace; height: 37px; padding: 0 .76em; border-color: #675990 }
+.tools button[aria-pressed=true] { color: #fff; background-color: #44346c }
+.tools #sound { margin-right: .64em; color: #eee7ff; background-color: #100d29 }
+
+/* Title plate and the night sky */
+#ui.menu {
+  overflow: hidden; display: flex; padding-left: 6vw;
+  background: url(img/portal.webp) center center / cover no-repeat;
+  isolation: isolate;
+}
+.menu > .tools { position: absolute; top: 4.5vh; right: 3.2vw }
+.menu .tools button { height: clamp(36px,4.7vh,54px); font-size: clamp(14px,1.8vh,19px) }
+.motes { position: absolute; inset: 0; z-index: -1 }
+.motes i { position: absolute; bottom: -5%; width: 3px; height: 3px; background: #bcfaff; color: #48deff; box-shadow: 0 0 6px 2px; animation: drift linear infinite }
+.motes i:nth-child(odd) { background: #ffdaff; color: #b35aff; width: 2px; height: 2px }
+@keyframes drift {
+  0% { opacity: 0 } 15%,65% { opacity: .94 } 45% { opacity: .3 }
+  100% { transform: translate(7vw,-100vh); opacity: 0 }
+}
+.title { width: min(37vw,65vh); text-align: center; container-type: inline-size; margin-top: -1vh }
+.title h1 {
+  font: bold 18.8cqw/.96 Georgia, "Liberation Serif", serif; letter-spacing: -.025em;
+  color: #fff4d9; text-shadow: 0 .025em #bd8f65, 0 .059em #593265, 0 .088em #180c37, 0 0 .33em #371770;
+  filter: drop-shadow(0 5px 2px #08031f);
+}
+.title h1 span { display: block }
+.title h1 span+span { color: #eeeaff; font-size: 1.23em; letter-spacing: .115em; padding-left: .115em;
+  text-shadow: 0 .025em #aba1ef, 0 .059em #644396, 0 .088em #23104a, 0 0 .33em #371770 }
+.filigree { display:flex; align-items: center; justify-content: center; gap: 3cqw; margin: 1.3cqw 0 5cqw; color: var(--gold) }
+.filigree i { border-top: 1px solid #efb975; height: 5px; width: 31%; border-bottom: 1px solid #8657af; position: relative }
+.filigree i:after, .filigree i:before { content:""; position: absolute; top: -3px; right: 0; width: 8px; height: 8px; background: #fac582; transform: rotate(45deg) }
+.filigree i:before { left: 0; width: 4px; height: 4px; top: -2px }
+.filigree i:last-child { transform: scaleX(-1) }
+.filigree b { font-size: 8cqw; line-height: 1.1; color: #86fbff; text-shadow: 0 0 12px #00bfff }
+nav { flex-direction: column; gap: 2.8cqw }
+nav button {
+  position: relative; width: 77%; padding: 0 7%; height: 13cqw;
+  background: #151131ed; border: 2px solid #8e7acd;
+  font: bold 4.3cqw "Trebuchet MS", "DejaVu Sans", sans-serif; letter-spacing: .035em;
+  box-shadow: inset 0 0 0 3px #0e0a27, inset 0 0 0 4px #554581, 0 4px #090620;
+}
+nav .relic { width: 9cqw; height: 9cqw; position: absolute; left: 5% }
+nav button:before,nav button:after { content:""; position:absolute; width:1.55cqw; height:1.55cqw; border: 2px solid #d5b9ff; background: #655596; transform: rotate(45deg) }
+nav button:before { left: -1.5cqw }
+nav button:after { right: -1.5cqw }
+nav button.primary { height: 14.5cqw; border-color: #ffe4ab; background: #653cc3; box-shadow: inset 0 0 0 3px #3a1c76, inset 0 0 0 4px #c099ff,inset 0 9px #8e5bef, inset 0 -9px #4e28a5,0 4px #100828,0 0 24px #582bcc85 }
+nav button.primary:before,nav button.primary:after { border-color:#ffe8b1; background: #55e5ff; box-shadow: 0 0 8px #48b8ff }
+nav button:hover:not(:disabled) { transform: translateX(4px) }
+@media (max-aspect-ratio: 4/3) {
+  #ui.menu { background-position: 59% center; padding-left: 4vw }
+  .title { width: min(48vw, 68vh) }
+}
+@media (max-aspect-ratio: 3/4) {
+  #ui.menu { background-position: 71% center; background-blend-mode: multiply; background-color: #9e8fc9; justify-content: center; padding: 0 }
+  .title { width: min(90vw,65vh) }
+}
+
+/* Workshop */
+#ui.runend { background: #100b26ad url(img/observatory.webp) center / cover; background-blend-mode: multiply }
+.workshop { display: flex; flex-direction: column; width: min(96vw, 1430px); height: min(94vh, 970px); gap: clamp(10px,2vh,22px) }
+.status,footer { gap: 1.2rem; padding: .2em .3em }
+.status h1, h2, .summary h2 { font: bold 1.55rem Georgia, "Liberation Serif", serif; letter-spacing: .035em; color: #f5e8ff }
+.status h1 { font-size: 2rem; margin-right: auto }
+.status .round { color: #baeaff; font-size: 1rem }
+.status span { gap: .12em; font-size: 1.15rem }
+.status .relic { width: 1.65rem; height: 1.65rem }
+.status span.gold { gap: .45rem }
+.panes { display: grid; grid-template-columns: 1.55fr 1fr; gap: clamp(12px,1.5vw,25px); min-height: 0; flex: 1 }
+.panel,dialog,#tooltip {
+  background: #100d29f7; border: 2px solid #7461ac;
+  box-shadow: inset 0 0 0 3px #0a071e, inset 0 0 0 4px #3c3068, 0 5px #08051c, 0 14px 40px #06041d80;
+  padding: clamp(16px,1.5vw,28px);
+}
+.panel { min-width: 0; overflow: auto }
+.panel>header { padding-bottom: .65rem; border-bottom: 1px solid var(--line); margin-bottom: 1rem }
+.panel>header h2 { margin-right: auto }
+.panel>header>.relic { width: 2.35em; height: 2.35em }
+.heat { --tone: #ffa08b }
+.kinetic { --tone: #86deff }
+.emitter { --tone: #a4acff }
+.meta { --tone: #da9cff }
+.wand { margin: 0 0 1rem; padding: 1em; background: #171333; border: 1px solid #55497f }
+.wand.active { border-left: 3px solid #86ddff }
+.wand small,.sequence b { color: var(--cyan) }
+.wand button:not(.slot), #stash { font-size: .8rem; padding: .4em .5em }
+.wand [data-sell] { margin-left: auto }
+.slots,.bag { gap: .8em; margin: .9rem 0; flex-wrap: wrap }
+.slot,.add-slot { width: clamp(54px,5vw,76px); aspect-ratio: 1; flex: none }
+.slot { padding: .25em; background: #0d0a22; cursor: grab; touch-action: none; border: 1px solid var(--tone); box-shadow: inset 0 0 0 3px #110c24, inset 0 0 0 4px #3a2d62 }
+.slot .spellicon { width: 84%; height: auto }
+.slot.vacant { border: 1px dashed #726097; cursor: default; box-shadow: inset 0 0 0 3px #100c27 }
+.bench:has(.selected) .slot.vacant { cursor: pointer }
+.add-slot { flex-direction: column; gap: .15em; border-color: #b8955b; background: #241a32; color: var(--gold) }
+.add-slot b { font: bold 1.55rem/1 monospace }
+.add-slot .gold { font: bold .85rem monospace }
+.slot.selected { outline: 2px solid var(--gold); outline-offset: 3px; background: #362351 }
+.sequence { color: #dcd5f5; font-size: .87em; line-height: 1.7 }
+.sequence b { font: bold .92em monospace }
+.bag { min-height: 5rem; color: var(--muted); background: #0a0821; border: 1px dashed #574476; padding: .75rem; font-size: .87em }
+.bench>p { font-size: .85rem }
+footer>div { flex: 1; color: #e7e1ff; font-size: .86rem }
+footer small { display: block; margin-bottom: .25em; color: var(--cyan) }
+footer button { font-size: 1.06rem; padding: .55em 1.25em; min-width: 12em }
+footer button.primary { min-width: 11em }
+#tooltip,.carried { position: fixed; z-index: 4; pointer-events: none }
+button.slot.carried { transform: translate(-50%, -50%); box-shadow: 0 5px 15px #05021e, 0 0 12px var(--tone) }
+.hub:has(.drop-target), body:has(.carried) .bench * { cursor: grabbing }
+.bench .drop-target { outline: 2px solid var(--cyan); outline-offset: 2px; background: #19304b }
+#tooltip { width: min(330px,90vw); padding: 16px }
+
+/* Short screens, records and grimoire */
+dialog { width: min(92vw,640px); max-height: 87vh; color: inherit; padding: 2rem }
+dialog:has(.catalog) { width: min(92vw,920px) }
+dialog::backdrop { background: #040217ce }
+dialog h2, .summary h2 { margin: .25em 0 .7em; font-size: 2rem }
+dialog h2 { padding-right: 2rem }
+dialog p,.summary p { margin-bottom: 1rem }
+#close { position: absolute; top: 1rem; right: 1rem; width: 34px; height: 34px; padding: 0; font-size: 1.3rem }
+.spell-group h3 { display: flex; align-items: center; gap: .6em; color: var(--tone); font: bold .9rem monospace; margin: 1.15rem 0 .6rem }
+.spell-group h3 span { color: var(--muted); font-size: .85em }
+.spell-group h3::after { content: ""; height: 1px; background: var(--line); flex: 1 }
+.catalog .spell-group > div { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem }
+.details { display: flex; gap: .85rem; align-items: center; font-size: .9rem }
+.catalog .details { background: #1b153b; border-left: 2px solid var(--tone); padding: .9rem }
+.details p { margin: .3em 0 0 }
+.details small { display: block; font-size: .7rem; color: var(--tone); margin-top: .25em }
+.summary { text-align: center; width: min(92vw,580px); padding: 2em; max-height: 92vh }
+.summary h2, .summary .row,.summary .tools { justify-content: center }
+.summary > button,.summary .tools { margin: 1em auto 0 }
+.summary button:not(.tools button) { padding: .8em 1.25em; font-size: 1rem }
+.stars { font-size: 2.3em; margin-bottom: .5em }
+.score { display: flex; justify-content: space-between; border-bottom: 1px solid #433464; padding: .35em }
+textarea { width: 100%; height: 7em; margin: .5em auto 1em; padding: .7em; font-family: monospace }
+@media (max-height: 800px), (max-width: 1150px) {
+  :root { font-size: 14px }
+  .panel { padding: 14px }
+  .workshop { height: 97vh; gap: 10px }
+  .panel>header { margin-bottom: .65rem }
+}
+@media (max-width: 880px) {
+  .workshop { height: auto; padding: 15px 0 }
+  .panes, .catalog .spell-group > div { grid-template-columns: 1fr }
+  .status, footer { flex-wrap: wrap; gap: .7rem }
+  footer>div { flex-basis: 100% }
+  footer button, footer button.primary { flex: 1; min-width: 0 }
+  .tools { margin-left: auto }
+}
+@media (prefers-reduced-motion: reduce) { .motes { display: none } }
+
+/* The shelves scroll with the world. The quick actions stay at the screen edges. */
+#ui.practice { overflow: clip; container-type: size }
+.practice button { pointer-events: auto; font-size: 1.28cqw; padding: .62em .85em }
+.practice aside { z-index: 1 }
+.practice #settings { font: 1.85cqw/1 sans-serif; padding: .3em .52em }
+.dock {
+  position: absolute; bottom: 1.35%; width: 97%; display: flex; justify-content: space-between;
+  align-items: center; color: var(--pale); font: bold 1.32cqw monospace;
+}
+.dock span { padding: .42em .86em; background: #090620cd }
+.dock button { font: bold 1.46cqw "Trebuchet MS", sans-serif; padding: .4em 1em; min-width: 20% }
+.bazaar { position: absolute; width: 35.5%; text-align: center; font-size: 1.4cqw; color: #fff3d4; text-shadow: 1px 2px 2px #090323 }
+.bazaar strong { display: block; position: relative; font: bold 1.78cqw Georgia,serif; letter-spacing: .1em; color: #ffe2a5; margin-bottom: 1.4cqw }
+.bazaar strong:before,.bazaar strong:after { content: ""; display: inline-block; vertical-align: middle; width: 14%; border-block: 1px solid #d6aa77; height: .33cqw; margin-inline: .5em }
+.pedestals { display: grid; grid-template-columns: repeat(4,1fr); gap: 1cqw; padding: 0 .45cqw .65cqw;
+  border-bottom: .35cqw solid #9782cb; box-shadow: 0 .32cqw #372960,0 .6cqw #14102f }
+.pedestals article { position: relative; pointer-events: auto }
+.pedestals .buy {
+  flex-direction: column; padding: .42cqw; margin: auto; gap: .45cqw; width: 100%; color: var(--tone);
+  border: 0; background: #10092892; box-shadow: inset 0 -.22cqw var(--tone);
+  clip-path: polygon(20% 0,80% 0,100% 20%,100% 100%,0 100%,0 20%);
+}
+.pedestals .spellicon { width: 5.2cqw; height: 5.2cqw; filter: drop-shadow(0 1px .36cqw currentColor) }
+.pedestals .gold { font-size: 1.52cqw }
+.pedestals .sold { display: grid; align-content: center; color: #d3c7ff; font-size: 1.13cqw; min-height: 8.7cqw }
+.pedestals [data-lock] { position: absolute; right: -.4cqw; top: -.5cqw; width: 2.45cqw; height: 2.45cqw; padding: .45cqw; color: #b7aedb }
+.pedestals [aria-pressed=true] { color: #ffda7c; border-color: #ffd287; background: #492863 }
+.fixtures { display: flex; justify-content: center; margin-top: 1cqw; gap: .45cqw }
+.fixtures button { font: bold 1.16cqw "Trebuchet MS",sans-serif; padding: .47em .56em; gap: .35em; background: #0e0a25eb }
+.fixtures .gold { gap: .1em }
+#ui.hub { background: #0a0723b8 }
+.hub .status { text-shadow: 0 2px 3px #0e0920 }
+.attributes { color: #93e8ff; margin: .55rem 0 1rem; font: bold 1rem monospace }
+.library label { display: flex; justify-content: space-between; align-items: center; gap: .5em; color: var(--muted); font-size: .88rem }
+.library select { text-transform: capitalize }
+.library .spell-group > div { display: flex; flex-wrap: wrap; gap: .42rem }
+.library button { padding: .1rem; border-color: var(--tone) }
+.library .spellicon { width: 2.25rem; height: 2.25rem }
+.sequence .expensive, .sequence .expensive b { color:#ff86a4; text-decoration: line-through }
+dialog { overflow: hidden; padding: .5rem }
+.scroll { overflow: auto; max-height: calc(87vh - 1.5rem); padding: 1.35rem 3.25rem 1.35rem 1.4rem }
+#close { z-index: 1; right: 1.15rem }
+.bindings { display: grid; gap: .45rem; grid-template-columns: repeat(2, minmax(0,1fr)); margin-bottom: 1rem }
+.bindings button { justify-content: space-between; padding: .65em; text-align: left; min-width: 0 }
+kbd { font: bold .92em monospace; color: var(--cyan) }
+dialog .row { margin-bottom: 1rem; flex-wrap: wrap }
+.language { justify-content: space-between; color: var(--pale) }
+#debug[aria-pressed=true] { color: var(--gold); border-color: var(--gold) }
+dialog select,.library select { color: var(--cyan); font: inherit; padding: .4rem; background: var(--bg) }
+[data-perk] { width: 90%; justify-content: flex-start }
+dialog input[type=search] { width: 100%; padding: .7em; color: var(--text); background: #07051c; border: 1px solid var(--line); margin-bottom: 1rem; font: inherit }

@@ -1,99 +1,87 @@
 import {Field} from "./field.ts";
 import {World} from "./world.ts";
-import {RunState} from "./wand.ts";
+import {RunState, previewCast} from "./wand.ts";
+import {WAVES} from "./enemies.ts";
 import {Shop} from "./shop.ts";
-import {Renderer, GAME_W, GAME_H} from "./renderer.ts";
+import {Renderer, GAME_W, GAME_H, DEBUG_FIELDS} from "./renderer.ts";
 import {Ui, saveScore, Screen} from "./ui.ts";
-import {getLang, setLang} from "./i18n.ts";
-
-const M1_ROUNDS = 5;
+import {binding} from "./settings.ts";
+import {chime} from "./sound.ts";
 
 function main() {
   const canvas = document.getElementById("game") as HTMLCanvasElement;
   const renderer = new Renderer(canvas);
-  let run = new RunState();
-  let shop = new Shop();
+  let run = new RunState(), shop = new Shop();
   let world: World | null = null;
+  let unranked = false;
   let screen: Screen = "menu";
+  let pointer: {x: number; y: number} | null = null;
+  let firing = false, nextCast = 0;
+  let acc = 0, lastTime = 0;
 
   function fit() {
     renderer.fitWindow();
-    const scale = renderer.scale;
-    canvas.style.width = `${GAME_W * scale}px`;
-    canvas.style.height = `${GAME_H * scale}px`;
+    canvas.style.width = `${GAME_W * renderer.scale}px`;
+    canvas.style.height = `${GAME_H * renderer.scale}px`;
   }
   window.addEventListener("resize", fit);
   fit();
 
+  function release() {
+    firing = false;
+    if (!world) return;
+    world.player.stopLeft();
+    world.player.stopRight();
+    world.player.jumpHeld = false;
+  }
+
   const ui = new Ui({
-    startRun() {
-      showHub();
-    },
-    startRound() {
-      startRound();
-    },
-    continueToHub() {
-      showHub();
-    },
-    reroll() {
-      shop.reroll(run);
-      ui.show("hub", {run, shop});
-    },
-    buy(i) {
-      shop.buy(i, run);
-      ui.show("hub", {run, shop});
-    },
-    sellWand(i) {
-      shop.sellWand(i, run);
-      ui.show("hub", {run, shop});
-    },
-    activateWand(i) {
-      run.activeWand = i;
-      ui.show("hub", {run, shop});
-    },
-    setLang(l) {
-      setLang(l);
-      ui.show(screen === "runend" ? "menu" : screen, {run, shop, result: lastResult, runend: lastRunend});
-    },
-    restart() {
-      run = new RunState();
+    start() {
+      run = Object.assign(new RunState(), {debug:run.debug,debugField:run.debugField});
+      unranked = run.debug;
       shop = new Shop();
-      showMenu();
+      startRound(true);
     },
+    menu: () => show("menu"),
+    fight: () => startRound(false),
+    test: () => startRound(true),
+    back: () => startRound(true),
+    inventory: () => show(screen === "hub" ? (world?.practice ? "practice" : "arena") : "hub"),
+    realm: () => {
+      run.biome = run.biome === 0 ? 1 : run.biome === 1 ? 2 : 0;
+      startRound(true);
+    },
+    resume: () => show(world?.practice ? "practice" : "arena"),
+    retry: () => startRound(false),
   });
-  let lastResult: {stars: number; gold: number; bonus: boolean} | undefined;
-  let lastRunend: {stars: number; cleared: number} | undefined;
 
-  function showMenu() {
-    screen = "menu";
-    document.documentElement.lang = getLang();
-    ui.show("menu");
+  function show(next: Screen) {
+    release();
+    acc = 0;
+    screen = next;
+    if (screen === "menu") world = null;
+    ui.combat = !!world && !world.practice;
+    ui.show(screen, run, shop);
   }
 
-  function showHub() {
-    screen = "hub";
-    world = null;
-    ui.show("hub", {run, shop});
-  }
-
-  function startRound() {
-    screen = "splash";
-    world = new World(new Field(), run, run.round);
-    ui.show("splash", {splash: {round: run.round}});
-    const go = () => {
-      window.removeEventListener("keydown", onKey);
-      document.removeEventListener("click", go);
-      screen = "arena";
-      ui.show("arena");
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.code === "Enter" || e.code === "Space")
-        go();
-    };
-    window.addEventListener("keydown", onKey);
-    // attach on the next tick: the #fight button's own click bubbles up to
-    // document and would otherwise skip the splash instantly
-    setTimeout(() => document.addEventListener("click", go), 0);
+  function startRound(practice: boolean) {
+    if (!practice && world?.practice && !previewCast(run.activeWandObj,run.maxMana)) {
+      show("hub");
+      return;
+    }
+    if (!practice && !previewCast(run.activeWandObj,run.maxMana)) {
+      const valid = run.wands.findIndex(w => previewCast(w,run.maxMana));
+      if (valid >= 0) run.activeWand = valid;
+    }
+    run.mana = run.maxMana;
+    for (const w of run.wands) w.cursor = 0;
+    world = practice ? World.training(run) : new World(new Field(run.biome), run, run.round);
+    // The live bench shares wand edits, stats and gold. Combat always
+    // starts in a fresh copy of the selected realm.
+    if (practice) world.run = run;
+    nextCast = 0;
+    renderer.render(world);
+    show(practice ? "practice" : "splash");
   }
 
   function finishRound() {
@@ -102,107 +90,170 @@ function main() {
       const reward = 50 + (outcome.hpLost ? 0 : 10);
       run.gold += reward;
       run.stars.push(outcome.stars);
-      lastResult = {stars: outcome.stars, gold: reward + outcome.goldEarned, bonus: !outcome.hpLost};
+      ui.reward = reward + outcome.goldEarned;
       run.round++;
-      shop.resetAfterBattle();
-      if (run.round > M1_ROUNDS) {
-        lastRunend = {stars: run.totalStars(), cleared: run.roundsCleared()};
-        saveScore({stars: run.totalStars(), cleared: run.roundsCleared(), date: new Date().toISOString().slice(0, 10)});
-        screen = "runend";
-        ui.show("runend", {runend: lastRunend});
+      chime(330, 1320, 0.44);
+      if (run.round <= WAVES.length) {
+        run.biome = run.biome === 0 ? 1 : run.biome === 1 ? 2 : 0;
+        shop.resetAfterBattle();
+        run.resetCombatState();
+        show("result");
         return;
       }
-      screen = "result";
-      ui.show("result", {result: lastResult});
     } else {
       run.attempts--;
-      if (run.attempts <= 0) {
-        lastRunend = {stars: run.totalStars(), cleared: run.roundsCleared()};
-        saveScore({stars: run.totalStars(), cleared: run.roundsCleared(), date: new Date().toISOString().slice(0, 10)});
-        screen = "runend";
-        ui.show("runend", {runend: lastRunend});
+      chime(230, 44, 0.5);
+      if (run.attempts > 0) {
+        show("death");
         return;
       }
-      screen = "death";
-      ui.show("death", {run});
     }
+    if (!unranked && !run.imported) saveScore({stars: run.totalStars(), cleared: run.roundsCleared(), date: new Date().toISOString().slice(0, 10)});
+    show("runend");
   }
 
-  // --- input ---
-  document.addEventListener("keydown", e => {
-    if (screen !== "arena" || !world)
-      return;
-    switch (e.code) {
-      case "KeyA": world.player.goLeft(); break;
-      case "KeyD": world.player.goRight(); break;
-      case "KeyW": world.player.jumpHeld = true; break;
-      case "Tab": {
-        run.activeWand = (run.activeWand + 1) % run.wands.length;
-        e.preventDefault();
+  const playing = () => screen === "arena" || screen === "practice";
+  function select(index: number) {
+    if (!run.wands[index] || run.activeWand === index) return;
+    run.activeWand = index;
+    chime(420,680);
+    if (screen === "practice" || screen === "hub") ui.show(screen,run,shop);
+  }
+
+  function input(code: string, down: boolean, shift = false): boolean {
+    const action = binding(code);
+    if (!action || !world) return false;
+    if (!down) {
+      if (action === "cast") firing = false;
+      if (action === "left") world.player.stopLeft();
+      if (action === "right") world.player.stopRight();
+      if (action === "fly") world.player.jumpHeld = false;
+      return true;
+    }
+    if (ui.modal.open) return false;
+    if (action === "pause") {
+      if (screen === "splash" && !run.diedThisRound) startRound(true);
+      else if (screen === "hub" || screen === "pause") show(world.practice ? "practice" : "arena");
+      else if (playing()) show("pause");
+      return true;
+    }
+    if (action === "inventory" && (playing() || screen === "hub")) {
+      show(screen === "hub" ? (world.practice ? "practice" : "arena") : "hub");
+      return true;
+    }
+    if (!playing() && screen !== "hub") return false;
+    if (action === "first" || action === "second" || action === "third") {
+      select(["first","second","third"].indexOf(action));
+      return true;
+    }
+    if (!playing()) return false;
+    switch (action) {
+      case "cast": firing = true; aim(world); cast(world); break;
+      case "left": world.player.goLeft(); break;
+      case "right": world.player.goRight(); break;
+      case "fly": world.player.jumpHeld = true; break;
+      case "next": case "prev":
+        select((run.activeWand + (action === "next" ? 1 : -1) + run.wands.length) % run.wands.length);
         break;
-      }
-      case "KeyV": world.showVectors = !world.showVectors; break;
+      case "inspect": world.showVectors = !world.showVectors; break;
+      case "debug":
+        run.debug = !run.debug;
+        if (world.practice) ui.show("practice",run,shop);
+        break;
+      case "freeze":
+        if (run.debug) world.frozen = !world.frozen;
+        break;
+      case "step":
+        if (run.debug) {
+          world.frozen = true;
+          acc = 20;
+        }
+        break;
+      case "layer":
+        if (run.debug) {
+          const count = DEBUG_FIELDS.length;
+          run.debugField = (run.debugField + (shift ? -1 : 1) + count) % count;
+        }
+        break;
+      case "reset": if (world.practice) startRound(true); break;
+      default: return false;
     }
-    if (["KeyA", "KeyD", "KeyW", "Tab", "Space"].includes(e.code))
-      e.preventDefault();
-  });
-  document.addEventListener("keyup", e => {
-    if (!world)
-      return;
-    if (e.code === "KeyA")
-      world.player.stopLeft();
-    if (e.code === "KeyD")
-      world.player.stopRight();
-    if (e.code === "KeyW")
-      world.player.jumpHeld = false;
-  });
-
-  // LMB fires the wand's next spell in sequence (A -> B -> C -> A ...)
-  function castNext() {
-    if (world)
-      world.castNext(world.mouse);
+    return true;
   }
+  document.addEventListener("keydown", e => {
+    if (ui.modal.open || e.ctrlKey || e.altKey || e.metaKey) return;
+    if (e.repeat) {
+      if (binding(e.code)) e.preventDefault();
+      return;
+    }
+    if (input(e.code,true,e.shiftKey)) e.preventDefault();
+    else if (!playing() && (e.code === "Enter" || e.code === "Space") && e.target === document.body) {
+      e.preventDefault();
+      document.querySelector<HTMLButtonElement>("#ui [data-primary]")?.click();
+    }
+  });
+  document.addEventListener("keyup", e => input(e.code,false));
+  window.addEventListener("wheel", e => {
+    if (!playing() || ui.modal.open || !e.deltaY || e.ctrlKey) return;
+    const code = e.deltaY > 0 ? "WheelDown" : "WheelUp";
+    if (input(code,true,e.shiftKey)) {
+      input(code,false);
+      e.preventDefault();
+    }
+  },{passive:false});
+  ui.modal.addEventListener("close",release);
+  window.addEventListener("blur", () => {
+    release();
+    if (screen === "arena") show("pause");
+  });
 
-  canvas.addEventListener("mousemove", e => {
-    if (world)
-      world.mouse = renderer.toGame(e.clientX, e.clientY, canvas);
+  function aim(w: World) {
+    if (pointer) w.mouse = renderer.toGame(pointer.x, pointer.y, canvas);
+  }
+  function cast(w: World) {
+    if (w.ticks < nextCast || !w.castNext(w.mouse)) return;
+    chime(820, 160, 0.125);
+    nextCast = w.ticks + 10;
+  }
+  canvas.addEventListener("pointermove", e => {
+    pointer = {x: e.clientX, y: e.clientY};
   });
-  canvas.addEventListener("mousedown", () => {
-    if (screen === "arena" && world)
-      castNext();
+  canvas.addEventListener("pointerdown", e => {
+    if (!playing()) return;
+    pointer = {x:e.clientX,y:e.clientY};
+    if (input("Mouse"+e.button,true,e.shiftKey)) e.preventDefault();
   });
+  window.addEventListener("pointerup", e => input("Mouse"+e.button,false));
+  canvas.addEventListener("pointerleave", () => { firing = false; });
   canvas.addEventListener("contextmenu", e => e.preventDefault());
-  canvas.style.cursor = "none";
 
-  // --- loop ---
-  let lastTime = 0;
-  const FIXED_DT = 20;
-  let acc = 0;
   function gameLoop(timestamp: number) {
-    const dt = lastTime === 0 ? FIXED_DT : Math.min(timestamp - lastTime, 50);
+    const dt = Math.min(timestamp - lastTime, 60);
     lastTime = timestamp;
-    if ((screen === "splash" || screen === "arena") && world) {
-      acc += dt;
-      let steps = 0;
-      while (acc >= FIXED_DT && steps < 3) {
-        acc -= FIXED_DT;
-        steps++;
-        if (screen === "arena")
-          world.update();
+    if (run.debug) unranked = true;
+    if (world && playing() && !ui.modal.open) {
+      if (!run.debug) world.frozen = false;
+      if (!world.frozen) acc += dt;
+      aim(world);
+      while (acc >= 20 && !world.outcome) {
+        acc -= 20;
+        if (firing) cast(world);
+        const hp = world.player.health;
+        world.update();
+        if (hp - world.player.health >= 2) chime(140, 50, 0.2);
       }
-      if (screen === "arena" && world.outcome) {
-        finishRound();
-      } else {
-        renderer.render(world);
-      }
+      renderer.track(world);
+      aim(world);
+      renderer.render(world);
+      if (world.practice) ui.moveShop(renderer.cameraX,renderer.cameraY);
+      if (world.outcome) finishRound();
     }
     requestAnimationFrame(gameLoop);
   }
 
-  showMenu();
+  show("menu");
   requestAnimationFrame(gameLoop);
-  // debug/testing hook (selftest covers logic headlessly; this exposes live state)
-  (window as unknown as Record<string, unknown>).__m1 = {run, shop, getWorld: () => world};
+  Object.assign(window, {__m1: {get run() { return run; }, get shop() { return shop; }, getWorld: () => world}});
 }
 
 document.addEventListener("DOMContentLoaded", main);

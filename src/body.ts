@@ -1,4 +1,4 @@
-import {Vec2, Rect, sign, rect, rectTranslated, clamp, add, mul} from "./types.ts";
+import {Vec2, Rect, sign, rect, rectTranslated, clamp} from "./types.ts";
 import {Field, ARENA_W, ARENA_H} from "./field.ts";
 
 // wind (cells/tick) -> px/tick drift applied to the body; same ratio as the
@@ -13,6 +13,8 @@ const UNBURY_STEP = 1;
 export class Body {
   coord: Vec2;
   vspeed = 0;
+  private insideGate = false;
+  walkSpeed = 7;
   health: number;
   maxHealth: number;
   boundingBox: Rect;
@@ -56,42 +58,51 @@ export class Body {
     return this.health <= 0;
   }
 
+  teleport(field: Field, target: Vec2): boolean {
+    const {w,h} = this.boundingBox;
+    const dest = {x: target.x - w/2, y: target.y - h/2, w, h};
+    if (dest.x < 0 || dest.y < 0 || dest.x + w > ARENA_W || dest.y + h > ARENA_H ||
+        (!this.flying && field.isSolidRect(dest))) return false;
+    this.coord = {x: dest.x, y: dest.y};
+    this.boundingBox = dest;
+    this.vspeed = 0;
+    this.knockback = {x: 0, y: 0};
+    this.onGround = false;
+    return true;
+  }
+
   update(field: Field): void {
+    const exit = field.transit(this.center());
+    if (!exit) this.insideGate = false;
+    else if (!this.insideGate) this.insideGate = this.teleport(field, exit);
+
+    const gravity = field.gravityAt(this.center());
+    const metric = field.metricAt(this.center());
     if (this.flying) {
-      this.updateFlying();
+      this.updateFlying(field, gravity, metric);
       return;
     }
 
     this.chill = Math.max(0, this.chill - 0.004);
-    const speed = 7 * (1 - this.chill * 0.6);
-
-    // sustained hover while held, gated by fly stamina (old Character rules)
-    const FLY_WASTE = 1.5;
-    if (this.jumpHeld && this.flyEnergy > FLY_WASTE) {
-      this.vspeed = 18;
-      this.flyEnergy -= FLY_WASTE;
+    const speed = this.walkSpeed * (1 - this.chill * 0.6);
+    if (this.jumpHeld && this.flyEnergy > 1.5) {
+      this.vspeed = -8;
+      this.flyEnergy -= 1.5;
+    } else if (!this.jumpHeld) {
+      this.flyEnergy = Math.min(100, this.flyEnergy + (this.onGround ? 20 : this.vspeed >= 0 ? 0.5 : 0));
     }
-    if (!this.jumpHeld) {
-      if (field.isSolidRect(rectTranslated(this.boundingBox, 0, 1)))
-        this.flyEnergy = Math.min(100, this.flyEnergy + 20); // restore fast on ground
-      else if (this.vspeed <= 10)
-        this.flyEnergy = Math.min(100, this.flyEnergy + 0.5); // slowly while falling
-    }
-    this.vspeed = Math.max(this.vspeed - 1, 0);
-
+    this.vspeed = clamp(this.vspeed + gravity.y, -10, 10);
     const wind = field.velocityInRect(this.boundingBox);
-
-    if (this.goingLeft !== this.goingRight) {
-      if (this.goingLeft)
-        this.moveHorizontal(field, -speed);
-      if (this.goingRight)
-        this.moveHorizontal(field, speed);
+    const walk = Number(this.goingRight) - Number(this.goingLeft);
+    const dx = (walk * speed + gravity.x * 2 + wind.x * WIND_DRIFT + this.knockback.x) * metric;
+    const dy = (this.vspeed + wind.y * WIND_DRIFT + this.knockback.y) * metric;
+    // At high metric a tick can span a wall. Sweep in short steps.
+    const steps = Math.ceil(Math.max(1, Math.abs(dx)/8, Math.abs(dy)/8));
+    for (let i = 0; i < steps; i++) {
+      this.moveHorizontal(field, dx / steps);
+      this.moveVertical(field, dy / steps);
     }
-    // gusts push the body even while standing
-    this.moveHorizontal(field, wind.x * WIND_DRIFT);
     this.onGround = field.isSolidRect(rectTranslated(this.boundingBox, 0, 1));
-    this.moveVertical(field, (10 - this.vspeed) + wind.y * WIND_DRIFT + this.knockback.y);
-    this.moveHorizontal(field, this.knockback.x);
     this.knockback = {x: this.knockback.x * 0.8, y: this.knockback.y * 0.8};
     // a wave can solidify engulfing the body; dig upward until free
     let unbury = 12;
@@ -102,10 +113,14 @@ export class Body {
     this.clampToArena();
   }
 
-  private updateFlying(): void {
+  private updateFlying(field: Field, gravity: Vec2, metric: number): void {
     this.chill = Math.max(0, this.chill - 0.004);
-    this.coord.x = clamp(this.coord.x + this.flyVelocity.x, 0, ARENA_W - this.boundingBox.w);
-    this.coord.y = clamp(this.coord.y + this.flyVelocity.y, 0, ARENA_H - this.boundingBox.h);
+    const wind = field.velocityInRect(this.boundingBox);
+    const scale = 1 - this.chill * 0.6;
+    const dx = this.flyVelocity.x * scale + wind.x * WIND_DRIFT + this.knockback.x;
+    const dy = this.flyVelocity.y * scale + wind.y * WIND_DRIFT + this.knockback.y;
+    this.coord.x = clamp(this.coord.x + (dx + gravity.x) * metric, 0, ARENA_W - this.boundingBox.w);
+    this.coord.y = clamp(this.coord.y + (dy + gravity.y - 1) * metric, 0, ARENA_H - 24 - this.boundingBox.h);
     this.boundingBox.x = this.coord.x;
     this.boundingBox.y = this.coord.y;
     this.knockback = {x: this.knockback.x * 0.8, y: this.knockback.y * 0.8};
@@ -113,9 +128,15 @@ export class Body {
 
   private clampToArena(): void {
     this.coord.x = clamp(this.coord.x, 0, ARENA_W - this.boundingBox.w);
-    this.coord.y = clamp(this.coord.y, -24, ARENA_H - this.boundingBox.h);
+    this.coord.y = clamp(this.coord.y, 0, ARENA_H - this.boundingBox.h);
     this.boundingBox.x = this.coord.x;
     this.boundingBox.y = this.coord.y;
+  }
+
+  // Collision-aware displacement used to keep actors from stacking.
+  separateHorizontally(field: Field, dx: number): void {
+    if (!this.flying)
+      this.moveHorizontal(field, dx);
   }
 
   private moveHorizontal(field: Field, speed: number): void {

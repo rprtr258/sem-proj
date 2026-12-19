@@ -3,8 +3,10 @@
 // Run: bun src/selftest.ts
 import {Field, ARENA_W, ARENA_H, MAT_WATER} from "./field.ts";
 import {World} from "./world.ts";
+import {Body} from "./body.ts";
+import {EnemyCtx, makeEnemy, spawnPosition, updateEnemy} from "./enemies.ts";
 import {RunState} from "./wand.ts";
-import {Shop} from "./shop.ts";
+import {Shop, slotPrice} from "./shop.ts";
 import {SPELLS, spellById} from "./spells.ts";
 import {encodeBuild, decodeBuild} from "./buildcode.ts";
 
@@ -70,6 +72,26 @@ function hasNaN(field: Field): boolean {
   check(shop.rerollCost === cost0 + 2, "shop: reroll cost +2");
 }
 
+{
+  const shop = new Shop(mulberry32(8)), run = new RunState();
+  run.addWand();
+  run.gold = 80;
+  check(!shop.buySlot(-1,run) && shop.buySlot(0,run) && run.gold === 40 &&
+    run.wands[0].slots.length === 5 && run.wands[0].slots[4] === null &&
+    run.wands[1].slots.length === 4 && run.wandSlots === 4, "shop: single slot upgrades only the chosen wand");
+  check(shop.buySlot(0,run) && !shop.buySlot(0,run) && run.gold === 0 &&
+    run.wands[0].slots.length === 6 && slotPrice(6) === 60, "shop: next slot is blocked at insufficient gold");
+  run.debug = true;
+  check(shop.buySlot(1,run) && run.gold === 0 && run.wands[1].slots.length === 5,
+    "shop: debug purchase succeeds with an empty wallet and preserves the balance");
+  shop.buy(5,run);
+  run.addWand();
+  const restored = decodeBuild(encodeBuild(run));
+  check(run.wands.map(w => w.slots.length).join() === "8,7,6" &&
+    restored?.wands[1].slots.length === 7 && restored.wandSlots === 6,
+    "shop: individual slots stack with global expansion and survive build export");
+}
+
 // --- 2b. wand card repeatable with rising price, expand card global slots ---
 {
   const run = new RunState();
@@ -88,6 +110,33 @@ function hasNaN(field: Field): boolean {
   shop.reroll(run);
   check(shop.cardPrice(shop.cards[wandIdx], run) === 160 &&
     shop.cardPrice(shop.cards[expIdx], run) === 260, "shop: reroll keeps wand/expand prices");
+}
+
+// --- 2c. reserve offers across paid rerolls and free round changes ---
+{
+  const run = new RunState();
+  const shop = new Shop(mulberry32(34));
+  const held = shop.cards[3];
+  const initial = shop.cards[0];
+  shop.toggleLock(3);
+  check(shop.reroll(run) && shop.cards[3] === held && shop.cards[0] !== initial,
+    "shop: a reroll replaces open offers and preserves the reserved price and position");
+  const rerolled = shop.cards[0];
+  shop.resetAfterBattle();
+  check(shop.cards[3] === held && shop.cards[0] !== rerolled && shop.rerolls === 0,
+    "shop: round transition replaces open offers and resets the reroll price");
+  for (let i = 0; i < 3; i++) shop.toggleLock(i);
+  const before = run.gold;
+  check(!shop.reroll(run) && run.gold === before && shop.rerolls === 0,
+    "shop: no charge or price increase when all offers are locked");
+  run.gold = 0;
+  check(!shop.buy(3, run) && held.kind === "spell" && held.locked, "shop: failed purchase retains the lock");
+  run.debug = true;
+  check(shop.buy(3, run) && !shop.buy(3, run) && held.kind === "spell" && !held.locked,
+    "shop: a purchased reservation unlocks and cannot sell twice");
+  shop.toggleLock(3);
+  check(shop.reroll(run) && shop.cards[3] !== held && shop.buy(4, run) && shop.buy(5, run) && run.gold === 0,
+    "shop: debug allows purchases and rerolls without spending gold");
 }
 
 // --- 3. full loop: buy -> assemble -> fight wave -> win ---
@@ -190,7 +239,7 @@ function hasNaN(field: Field): boolean {
   }
   for (let i = 0; i < 200; i++)
     world.update();
-  check(ok && !hasNaN(world.field), "spells: all 11 cast cleanly, no NaN");
+  check(ok && !hasNaN(world.field), `spells: all ${SPELLS.length} cast cleanly, no NaN`);
 }
 
 // --- 6. NA1 build code round-trip ---
@@ -212,6 +261,19 @@ function hasNaN(field: Field): boolean {
     decoded!.inv.includes("spark"), "NA1: round-trip preserves wands/inventory");
   check(decodeBuild("NA1:garbage!!!") === null, "NA1: rejects garbage");
   check(spellById("spark") !== undefined, "NA1: spell registry lookup");
+  run.debug = true;
+  const shop = new Shop(mulberry32(92));
+  for (let i = 0; i < 3; i++) shop.buy(5, run);
+  run.wands[1].slots[11] = "echo";
+  check(decodeBuild(encodeBuild(run))?.wands[1].slots[11] === "echo",
+    "NA1: expanded wands retain spells beyond slot eight");
+  const invalid = (patch: object) => decodeBuild("NA1:" + btoa(JSON.stringify({
+    v: 1, wands: [{slots: ["bullet"]}], active: 0, inv: [], ...patch,
+  }))) === null;
+  check(invalid({active: 1}) && invalid({active: .5}) && invalid({active: "0"}) &&
+    invalid({wands: [{slots: []}]}) && invalid({wands: [{slots: ["missing"]}]}) &&
+    invalid({inv: ["missing"]}) && invalid({inv: [null]}) && invalid({wandSlots: 100000}),
+    "NA1: malformed selections, wands and inventory are rejected as a whole");
 }
 
 // --- 7. enemy roster: all 6 archetypes appear across the 5 waves ---
@@ -229,6 +291,63 @@ function hasNaN(field: Field): boolean {
     }
   }
   check(ids.every(id => spawned.has(id)), `waves spawn all 6 archetypes (got: ${[...spawned].join(", ")})`);
+}
+
+// A spearman must route out from under the platform, commit, and miss
+// when the operator moves behind it. Standing on a recovering foe is safe.
+{
+  const foe = makeEnemy("spearman", 1, {x: 300, y: 473});
+  const playerAt = (x: number) => new Body({x, y: 353}, {x: 24, y: 42}, 100);
+  let hits = 0;
+  const ctx: EnemyCtx = {
+    player: playerAt(100), field: new Field(), enemies: [foe], round: 1, projectiles: [],
+    hit: () => { hits++; }, shoot: () => { throw new Error("spearman fired a projectile"); },
+  };
+  const advance = (n: number) => {
+    for (let i = 0; i < n; i++)
+      updateEnemy(ctx, foe);
+  };
+  for (let i = 0; i < 300 && foe.state !== "windup"; i++)
+    advance(1);
+  check(foe.state === "windup" && foe.body.coord.y < 358 && hits === 0, "AI: climbs to the operator and warns before striking");
+  const target = {...foe.target};
+  ctx.player = playerAt(foe.body.coord.x + 75);
+  advance(foe.stateTicks);
+  check(foe.state === "lunge" && foe.target.x === target.x && foe.target.y === target.y,
+    "AI: a lunge keeps the aim shown during its warning");
+  advance(14);
+  check(foe.state === "recover" && hits === 0, "AI: a dodged lunge spends the attack");
+  ctx.player = playerAt(foe.body.coord.x);
+  const start = foe.body.coord.x;
+  advance(12);
+  check(hits === 0 && Math.abs(foe.body.coord.x - start) > 24, "AI: recovery creates space without contact damage");
+
+  const archer = makeEnemy("crossbowman", 2, {x: 240, y: 353});
+  ctx.enemies = [archer];
+  ctx.round = 2;
+  updateEnemy(ctx, archer);
+  ctx.projectiles = [{
+    kind: "bullet", pos: {x: 140, y: 374}, vel: {x: 10, y: 0},
+    ownerIsPlayer: true, damage: 8, ttl: 30, radius: 0, heat: 0,
+  }];
+  updateEnemy(ctx, archer);
+  check(archer.body.jumpHeld, "AI: an archer can dodge an incoming shot");
+
+  ctx.projectiles = [];
+  ctx.player = playerAt(700);
+  ctx.enemies = [680, 720].map(x => makeEnemy("crossbowman", 2, {x, y: 353}));
+  const shots: number[] = [];
+  ctx.shoot = shot => { shots.push(shot.pos.x - ctx.player.center().x); };
+  for (let tick = 0; tick < 220; tick++)
+    for (const e of ctx.enemies) updateEnemy(ctx, e);
+  check(shots.some(x => x < -165) && shots.some(x => x > 165),
+    "AI: pinned archers retreat and open opposing lines of fire");
+
+  ctx.player = new Body({x: 810, y: 1013}, {x: 24, y: 42}, 100);
+  const pos = spawnPosition(ctx.field, ctx.player, [], "spearman", 1, 0, .5);
+  const guard = makeEnemy("spearman", 1, pos);
+  check(pos.y > 700 && Math.abs(pos.x - ctx.player.coord.x) > 200 && !ctx.field.isSolidRect(guard.body.boundingBox),
+    "AI: reinforcements find open terrain on the operator's level");
 }
 
 console.log(failures === 0 ? "\nALL PASS" : `\n${failures} FAILURES`);
